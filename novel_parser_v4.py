@@ -43,6 +43,21 @@ DELAY_MAX = 9
 # ============================================================
 # 🛠️ ПАРСИНГ
 # ============================================================
+def fix_spans(container) -> None:
+    """Добавляет пробелы вокруг span-оберток (имена, термины)
+    чтобы текст не сливался: "тело Чжан И." вместо "телоЧжан И."
+    """
+    for span in container.find_all("span"):
+        # Пробел перед span
+        if span.previous_sibling and isinstance(span.previous_sibling, str):
+            if not span.previous_sibling.endswith(" "):
+                span.insert_before(" ")
+        # Пробел после span
+        if span.next_sibling and isinstance(span.next_sibling, str):
+            if not span.next_sibling.startswith(" "):
+                span.insert_after(" ")
+
+
 def extract_text(html: str, chapter_num: int) -> str:
     """Извлекает текст ТОЛЬКО нужной главы по её номеру"""
     soup = BeautifulSoup(html, "html.parser")
@@ -56,9 +71,16 @@ def extract_text(html: str, chapter_num: int) -> str:
     if not container:
         return ""
 
+    # Вставляем пробелы вокруг span-оберток имён и терминов
+    fix_spans(container)
+
     lines = container.find_all("div", class_="wtr-line")
     if lines:
-        result = [l.get_text(strip=True) for l in lines if len(l.get_text(strip=True)) >= 3]
+        result = []
+        for line in lines:
+            t = " ".join(line.get_text(" ", strip=False).split())  # схлопываем лишние пробелы
+            if len(t) >= 3:
+                result.append(t)
         return "\n".join(result)
 
     return container.get_text("\n", strip=True)
